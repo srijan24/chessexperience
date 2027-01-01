@@ -26,6 +26,3 @@ def get_lichess_games() -> list:
     import requests, time
     chess_games = []
     return chess_games
-
-def main() -> None:
-    return None
