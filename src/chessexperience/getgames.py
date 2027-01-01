@@ -1,12 +1,24 @@
 
+
+import calendar, requests, time, os
+from datetime import datetime, timezone, timedelta
+from dotenv import load_dotenv
+
 # eventually in a config file
 MAX_HISTORIC_MONTHS = 18
-USERNAME = "hikaru"
 
+load_dotenv()
 
-def get_chesscom_games() -> list:
-    import requests, time
-    url = f"https://api.chess.com/pub/player/{USERNAME}/games/archives"
+def _subtract_months(dt: datetime, months: int) -> datetime:
+    total_months = dt.year * 12 + (dt.month - 1) - months
+    year, month = divmod(total_months, 12)
+    month += 1
+    # Clamp day to the last valid day of the target month (e.g., Mar 31 -> Feb 28)
+    day = min(dt.day, calendar.monthrange(year, month)[1])
+    return dt.replace(year=year, month=month, day=day)
+
+def get_chesscom_games(username: str = "hikaru") -> list:
+    url = f"https://api.chess.com/pub/player/{username}/games/archives"
     headers = {"User-Agent": "chessexperience (mainly for personal use only!)"}
     all_month_data = requests.get(url, headers=headers, timeout=10)
     all_month_data.raise_for_status()
@@ -22,7 +34,30 @@ def get_chesscom_games() -> list:
             chess_games.append(chess_game)
     return chess_games
 
-def get_lichess_games() -> list:
-    import requests, time
+def get_lichess_games(username: str = "Lintchevski_Daniil") -> list:
+    token = os.getenv("LICHESS_API_TOKEN")
+    if not token:
+        raise ValueError("LICHESS_API_TOKEN not found, check `.env` folder!")
+    cutoff_date = _subtract_months(datetime.now(timezone.utc), months=MAX_HISTORIC_MONTHS)
+    since_ms = int(cutoff_date.timestamp() * 1000)
+    url = f"https://lichess.org/api/games/user/{username.lower()}"
+    headers = {
+      "Accept": "application/x-chess-pgn",
+      "Authorization": f"Bearer {token}"
+    }
+    params={
+      "moves": "true",
+      "pgnInJson": "false",
+      "division": "false",
+      "sort": "dateDesc",
+      "since": since_ms,
+      "rated": "true",
+      "perfType": "bullet,blitz,rapid,classical,correspondence",
+    }
     chess_games = []
+    with requests.get(url, headers=headers, params=params, stream=True) as req_stream:
+        req_stream.raise_for_status()
+        for line in req_stream.iter_lines():
+            if line:
+                chess_games.append(line.decode("utf-8"))
     return chess_games
