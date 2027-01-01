@@ -1,6 +1,6 @@
 
 
-import calendar, requests, time, os, json
+import calendar, requests, time, os, json, chess.pgn, io
 from datetime import datetime, timezone, timedelta
 from dotenv import load_dotenv
 
@@ -63,3 +63,14 @@ def get_lichess_games(username: str = "Lintchevski_Daniil") -> list:
                 if game:
                     chess_games.append(game.strip())
     return chess_games
+
+def parse_pgn(pgn: str) -> dict:
+    game = chess.pgn.read_game(io.StringIO(pgn))
+    if not game:
+        raise ValueError("parsing an empty string!")
+    white = game.headers.get("White", "?")
+    black = game.headers.get("Black", "?")
+    mainline_moves = list(game.mainline_moves())
+    result = game.headers.get("Result", "-")
+
+    return {"white": white, "black": black, "moves": mainline_moves, "result": result}
