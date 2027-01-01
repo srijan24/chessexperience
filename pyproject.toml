@@ -1,0 +1,17 @@
+[project]
+name = "chessexperience"
+version = "0.1.0"
+description = "Learn from your chess experience!"
+readme = "README.md"
+authors = [
+    { name = "srijan24", email = "srijan.bhushan794@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+chessexperience = "chessexperience:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
