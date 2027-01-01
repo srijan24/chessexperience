@@ -1,11 +1,11 @@
 
 
-import calendar, requests, time, os
+import calendar, requests, time, os, json
 from datetime import datetime, timezone, timedelta
 from dotenv import load_dotenv
 
 # eventually in a config file
-MAX_HISTORIC_MONTHS = 18
+MAX_HISTORIC_MONTHS = 1
 
 load_dotenv()
 
@@ -22,15 +22,15 @@ def get_chesscom_games(username: str = "hikaru") -> list:
     headers = {"User-Agent": "chessexperience (mainly for personal use only!)"}
     all_month_data = requests.get(url, headers=headers, timeout=10)
     all_month_data.raise_for_status()
-    relevant_urls = all_month_data.json()["archives"][-MAX_HISTORIC_MONTHS:]
+    relevant_urls = all_month_data.json().get("archives")[-MAX_HISTORIC_MONTHS:]
     chess_games = []
     for url in relevant_urls:
         time.sleep(0.1)
         game_req = requests.get(url, headers=headers, timeout=10)
         game_req.raise_for_status()
-        all_games = game_req.json()["games"]
+        all_games = game_req.json().get("games")
         for game in all_games:
-            chess_game = game['pgn']
+            chess_game = game.get('pgn')
             chess_games.append(chess_game)
     return chess_games
 
@@ -42,12 +42,12 @@ def get_lichess_games(username: str = "Lintchevski_Daniil") -> list:
     since_ms = int(cutoff_date.timestamp() * 1000)
     url = f"https://lichess.org/api/games/user/{username.lower()}"
     headers = {
-      "Accept": "application/x-chess-pgn",
+      "Accept": "application/x-ndjson",
       "Authorization": f"Bearer {token}"
     }
     params={
       "moves": "true",
-      "pgnInJson": "false",
+      "pgnInJson": "true",
       "division": "false",
       "sort": "dateDesc",
       "since": since_ms,
@@ -57,7 +57,9 @@ def get_lichess_games(username: str = "Lintchevski_Daniil") -> list:
     chess_games = []
     with requests.get(url, headers=headers, params=params, stream=True) as req_stream:
         req_stream.raise_for_status()
-        for line in req_stream.iter_lines():
+        for line in req_stream.iter_lines(decode_unicode=True):
             if line:
-                chess_games.append(line.decode("utf-8"))
+                game = json.loads(line).get("pgn")
+                if game:
+                    chess_games.append(game.strip())
     return chess_games
