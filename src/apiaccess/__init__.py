@@ -1,12 +1,14 @@
+
+MAX_HISTORIC_MONTHS = 18
+USERNAME = "hikaru"
+
+
 def get_chesscom_games() -> list:
-    import requests
-    import time
-    max_historic_months = 18
-    username = "hikaru"
-    url = f"https://api.chess.com/pub/player/{username}/games/archives"
+    import requests, time
+    url = f"https://api.chess.com/pub/player/{USERNAME}/games/archives"
     headers = {"User-Agent": "chessexperience (mainly for personal use only!)"}
     all_month_data = requests.get(url, headers=headers, timeout=10)
-    relevant_urls = all_month_data.json()["archives"][-max_historic_months:]
+    relevant_urls = all_month_data.json()["archives"][-MAX_HISTORIC_MONTHS:]
     chess_games = []
     for url in relevant_urls:
         time.sleep(0.1)
@@ -15,6 +17,11 @@ def get_chesscom_games() -> list:
         for game in all_games:
             chess_game = game['pgn']
             chess_games.append(chess_game)
+    return chess_games
+
+def get_lichess_games() -> list:
+    import requests, time
+    chess_games = []
     return chess_games
 
 def main() -> None:
