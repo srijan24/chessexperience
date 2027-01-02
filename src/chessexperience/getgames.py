@@ -4,8 +4,10 @@ import calendar, requests, time, os, json, chess.pgn, io
 from datetime import datetime, timezone, timedelta
 from dotenv import load_dotenv
 
-# eventually in a config file
+# eventually made more organised
 MAX_HISTORIC_MONTHS = 1
+LICHESS_UN = "Lintchevski_Daniil"
+CHESSCOM_UN = "hikaru"
 
 load_dotenv()
 
@@ -62,7 +64,7 @@ def _subtract_months(dt: datetime, months: int) -> datetime:
     day = min(dt.day, calendar.monthrange(year, month)[1])
     return dt.replace(year=year, month=month, day=day)
 
-def get_chesscom_games(username: str = "hikaru") -> list:
+def get_chesscom_games(username: str = CHESSCOM_UN) -> list:
     url = f"https://api.chess.com/pub/player/{username}/games/archives"
     headers = {"User-Agent": "chessexperience (mainly for personal use only!)"}
     all_month_data = requests.get(url, headers=headers, timeout=10)
@@ -79,7 +81,7 @@ def get_chesscom_games(username: str = "hikaru") -> list:
             chess_games.append(chess_game)
     return chess_games
 
-def get_lichess_games(username: str = "Lintchevski_Daniil") -> list:
+def get_lichess_games(username: str = LICHESS_UN) -> list:
     token = os.getenv("LICHESS_API_TOKEN")
     if not token:
         raise ValueError("LICHESS_API_TOKEN not found, check `.env` folder!")
@@ -115,7 +117,12 @@ def parse_pgn(pgn: str) -> dict:
         raise ValueError("parsing an empty string!")
     white = game.headers.get("White", "?")
     black = game.headers.get("Black", "?")
-    mainline_moves = list(game.mainline_moves())
-    result = game.headers.get("Result", "-")
-
-    return {"white": white, "black": black, "moves": mainline_moves, "result": result}
+    mainline_moves = [str(x) for x in game.mainline_moves()]
+    result = game.headers.get("Result", "0-0")
+    if white == LICHESS_UN or white == CHESSCOM_UN:
+        col = "White"
+        res = result.split('-')[0]
+    else:
+        col = "Black"
+        res = result.split('-')[1]
+    return {"white": white, "black": black, "moves": mainline_moves, "result": result, "user_color": col, "user_result": res}
