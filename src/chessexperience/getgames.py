@@ -3,11 +3,12 @@
 import calendar, requests, time, os, json, chess.pgn, io
 from datetime import datetime, timezone, timedelta
 from dotenv import load_dotenv
+from typing import Any
 
 # eventually made more organised
 MAX_HISTORIC_MONTHS = 1
 LICHESS_UN = "Lintchevski_Daniil"
-CHESSCOM_UN = "hikaru"
+CHESSCOM_UN = "Hikaru"
 
 load_dotenv()
 
@@ -17,10 +18,10 @@ class Trie:
         self.childs = {}
         self.count = 0
         self.wins = 0
-        self.draws = 0
+        self.losses = 0
 
     def __repr__(self) -> str:
-        return f"Trie(pref={self.pref!r}, count={self.count}, childs={list(self.childs.keys())!r})"
+        return f"Trie(pref={self.pref!r}, count={self.count}, wins={self.wins}, losses={self.losses}, childs={list(self.childs.keys())!r})"
 
     def __str__(self) -> str:
         label = self.pref if self.pref is not None else "<root>"
@@ -30,31 +31,28 @@ class Trie:
         curr = self
         for k in key:
             if not(k in curr.childs):
-                return 0
+                return None
             curr = curr.childs[k]
-        return curr.count
+        return curr
     
-    def trie_insert(self, key: list[str]) -> Any:
+    def trie_insert(self, key: list[str], result: str) -> Any:
         curr = self
+        curr.count += 1
+        if result == "1":
+            curr.wins += 1
+        elif result == "0":
+            curr.losses += 1
         for k in key:
             if not(k in curr.childs):
                 t = Trie(k)
                 curr.childs[k] = t
             curr = curr.childs[k]
             curr.count += 1
+            if result == "1":
+                curr.wins += 1
+            elif result == "0":
+                curr.losses += 1
         return None
-    
-    def trie_delete(self, key: list[str]) -> Any:
-        curr = self
-        for k in key:
-            if not(k in curr.childs):
-                raise ValueError(f"Cannot delete this {k}")
-            temp = curr.childs[k]
-            temp.count -= 1
-            if temp.count <= 0 and len(temp.childs) == 0:
-                del curr.childs[k]
-            curr = temp
-        return True
 
 def _subtract_months(dt: datetime, months: int) -> datetime:
     total_months = dt.year * 12 + (dt.month - 1) - months
@@ -115,14 +113,35 @@ def parse_pgn(pgn: str) -> dict:
     game = chess.pgn.read_game(io.StringIO(pgn))
     if not game:
         raise ValueError("parsing an empty string!")
-    white = game.headers.get("White", "?")
-    black = game.headers.get("Black", "?")
+    white = game.headers.get("White", "?").strip()
+    black = game.headers.get("Black", "?").strip()
     mainline_moves = [str(x) for x in game.mainline_moves()]
-    result = game.headers.get("Result", "0-0")
+    result = game.headers.get("Result", "0-0").strip()
+    if result == "*":
+        # abandoned / ongoing game .. skipping
+        return {"user_result": "not resolved"}
     if white == LICHESS_UN or white == CHESSCOM_UN:
         col = "White"
         res = result.split('-')[0]
-    else:
+    elif black == LICHESS_UN or black == CHESSCOM_UN:
         col = "Black"
         res = result.split('-')[1]
+    else:
+        raise ValueError(f"usernames not found! {white} vs {black}")
     return {"white": white, "black": black, "moves": mainline_moves, "result": result, "user_color": col, "user_result": res}
+
+GAMES = get_chesscom_games() + get_lichess_games()
+BLACK_TRIE = Trie()
+WHITE_TRIE = Trie()
+
+def update_tries(games: list[str] = GAMES) -> None:
+    parsed_games = [parse_pgn(x) for x in games]
+    for game in parsed_games:
+        if game.get("user_result") == "not resolved":
+            continue # 
+        if game.get("user_color", None) == "Black":
+            BLACK_TRIE.trie_insert(game.get("moves"), game.get("user_result"))
+        elif game.get("user_color", None) == "White":
+            WHITE_TRIE.trie_insert(game.get("moves"), game.get("user_result"))
+
+
