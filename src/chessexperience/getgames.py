@@ -143,4 +143,15 @@ def update_tries(games: list[str] = GAMES) -> None:
         elif game.get("user_color", None) == "White":
             WHITE_TRIE.trie_insert(game.get("moves"), game.get("user_result"))
 
-
+def opening_explorer(move_listing: list[str], side: str = "White") -> dict:
+    if side == "White":
+        trie = WHITE_TRIE
+    else:
+        trie = BLACK_TRIE
+    trie = trie.trie_find(move_listing)
+    if trie is None:
+        raise ValueError("move sequence not found")
+    move_stats = []
+    for mv, t in trie.childs.items():
+        move_stats.append({'move': mv, 'count': t.count, 'wins': t.wins, 'losses': t.losses, 'further_observed_lines': len(t.childs)})
+    return sorted(move_stats, key = lambda x: -x['wins']/(x['count']))
