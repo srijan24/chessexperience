@@ -1,11 +1,10 @@
-
+# TODO Organize this better
 
 import calendar, requests, time, os, json, chess.pgn, io
 from datetime import datetime, timezone, timedelta
 from dotenv import load_dotenv
 from typing import Any
 
-# eventually made more organised
 MAX_HISTORIC_MONTHS = 1
 LICHESS_UN = "Lintchevski_Daniil"
 CHESSCOM_UN = "Hikaru"
