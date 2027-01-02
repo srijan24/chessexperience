@@ -9,6 +9,51 @@ MAX_HISTORIC_MONTHS = 1
 
 load_dotenv()
 
+class Trie:
+    def __init__(self, pref: str | None = None) -> None:
+        self.pref = pref
+        self.childs = {}
+        self.count = 0
+        self.wins = 0
+        self.draws = 0
+
+    def __repr__(self) -> str:
+        return f"Trie(pref={self.pref!r}, count={self.count}, childs={list(self.childs.keys())!r})"
+
+    def __str__(self) -> str:
+        label = self.pref if self.pref is not None else "<root>"
+        return f"{label} (count={self.count}, children={len(self.childs)})"
+
+    def trie_find(self, key: list[str]) -> Any:
+        curr = self
+        for k in key:
+            if not(k in curr.childs):
+                return 0
+            curr = curr.childs[k]
+        return curr.count
+    
+    def trie_insert(self, key: list[str]) -> Any:
+        curr = self
+        for k in key:
+            if not(k in curr.childs):
+                t = Trie(k)
+                curr.childs[k] = t
+            curr = curr.childs[k]
+            curr.count += 1
+        return None
+    
+    def trie_delete(self, key: list[str]) -> Any:
+        curr = self
+        for k in key:
+            if not(k in curr.childs):
+                raise ValueError(f"Cannot delete this {k}")
+            temp = curr.childs[k]
+            temp.count -= 1
+            if temp.count <= 0 and len(temp.childs) == 0:
+                del curr.childs[k]
+            curr = temp
+        return True
+
 def _subtract_months(dt: datetime, months: int) -> datetime:
     total_months = dt.year * 12 + (dt.month - 1) - months
     year, month = divmod(total_months, 12)
