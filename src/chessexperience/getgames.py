@@ -1,4 +1,4 @@
-# TODO Organize this better
+# TODO Organize this better.
 
 import calendar, requests, time, os, json, chess.pgn, io
 from datetime import datetime, timezone, timedelta
